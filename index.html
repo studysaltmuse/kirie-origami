@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b2430">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="紙を折って切り抜くと、開いたときに模様が広がる切り絵折り紙シミュレーター。折り方4・6・8・12、型抜きと筆の切り口、作品の棚とPNG保存。">
+<title>切り絵折り紙（Kirie Origami）</title>
+<style>
+:root{
+  --table:#1b2430; --table2:#232f3e; --panel:#f4ecd9; --panel2:#eadfc6;
+  --ink:#2b2620; --ink-soft:#5c5344; --shu:#c73e2e; --shu-dark:#9e2f22;
+  --ai:#274b73; --brass:#b08a3e; --line:rgba(43,38,32,.22);
+  --focus:#ffd166; --radius:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--table);color:var(--panel);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+.skip{position:absolute;left:-9999px;top:0;background:var(--focus);color:#111;padding:10px 16px;z-index:9}
+.skip:focus{left:8px;top:8px}
+header{max-width:1180px;margin:0 auto;padding:28px 20px 4px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(28px,4.5vw,42px);margin:0;letter-spacing:.08em;font-weight:600}
+h1 .en{font-size:.42em;letter-spacing:.18em;color:#cbbd97;margin-left:14px}
+.lede{margin:0;color:#d8cdb2;max-width:56ch}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.stage{background:var(--table2);border:1px solid rgba(244,236,217,.16);border-radius:20px;padding:16px}
+canvas#paper{display:block;width:100%;height:auto;border-radius:12px;touch-action:none;cursor:crosshair;background:#202b39}
+.stagebar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px;color:#d8cdb2;font-size:14px}
+.stagebar b{color:var(--panel);font-variant-numeric:tabular-nums}
+.hint{margin-left:auto;font-size:13px;color:#b7ab8d}
+.tray{background:var(--panel);color:var(--ink);border-radius:20px;padding:18px 18px 14px;
+  box-shadow:0 18px 40px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.3)}
+.tray h2{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:17px;margin:16px 0 8px;letter-spacing:.06em;
+  border-bottom:1px solid var(--line);padding-bottom:4px}
+.tray h2:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;
+  border:1px solid var(--line);background:#fffaf0;color:var(--ink);cursor:pointer;touch-action:manipulation;
+  transition:background-color .12s ease,border-color .12s ease}
+button:hover{border-color:var(--ink-soft)}
+button[aria-pressed="true"]{background:var(--ai);border-color:var(--ai);color:#fff}
+button.primary{background:var(--shu);border-color:var(--shu-dark);color:#fff;font-weight:700}
+button.primary:hover{background:var(--shu-dark)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label.size{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+label.size output{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+input[type=range]{flex:1;min-height:44px;accent-color:var(--shu)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatch{width:44px;height:44px;border-radius:50%;padding:0;border:2px solid rgba(43,38,32,.25);position:relative}
+.swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--ink)}
+.papername{font-size:14px;color:var(--ink-soft);margin-top:6px}
+.shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.shelf figure{margin:0;text-align:center}
+.shelf img{width:100%;aspect-ratio:1;border-radius:10px;border:1px solid var(--line);display:block;background:var(--table2)}
+.shelf figcaption{font-size:12px;color:var(--ink-soft);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf .mini{display:flex;gap:4px;justify-content:center}
+.shelf .mini button{min-height:36px;padding:2px 8px;font-size:13px;border-radius:8px}
+.empty{color:var(--ink-soft);font-size:14px;border:1px dashed var(--line);border-radius:12px;padding:12px;text-align:center}
+.stats{font-size:14px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink)}
+.toast{min-height:1.6em;font-size:14px;color:var(--shu-dark);margin-top:8px}
+footer{max-width:1180px;margin:0 auto;padding:0 20px 36px;color:#b7ab8d;font-size:14px}
+footer a{color:#e6d9b8}
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  .hint{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#paper">紙へ移動</a>
+<header>
+  <h1>切り絵折り紙<span class="en">KIRIE ORIGAMI</span></h1>
+  <p class="lede">丸い和紙を折って、明るい扇の部分を切り抜いてください。開いた姿がその場で広がります。どこを切っても、折り目で鏡写しになって全体の模様になります。</p>
+</header>
+<main>
+  <section class="stage" aria-label="作業台">
+    <canvas id="paper" width="880" height="880" tabindex="0"
+      aria-label="切り絵の紙。ポインターで切り抜けます。キーボードでは矢印キーで切り口を動かし、Enterで型抜き、Spaceを押しながら矢印で筆の切り口を引けます。"></canvas>
+    <div class="stagebar">
+      <span>切り口 <b id="cutCount">0</b></span>
+      <span>折り方 <b id="foldLabel">8つ折り</b></span>
+      <span id="titleBadge"></span>
+      <span class="hint">明るい扇が「折った紙」。Ctrl+Z でひとつ戻す</span>
+    </div>
+  </section>
+
+  <aside class="tray" aria-label="道具箱">
+    <h2>折り方</h2>
+    <div class="row" id="folds" role="group" aria-label="折り方"></div>
+
+    <h2>切り口の道具</h2>
+    <div class="row" id="tools" role="group" aria-label="道具"></div>
+    <label class="size">大きさ
+      <input type="range" id="size" min="8" max="60" value="24" aria-label="切り口の大きさ">
+      <output id="sizeOut">24</output>
+    </label>
+
+    <h2>和紙の色</h2>
+    <div class="swatches" id="papers" role="group" aria-label="和紙の色"></div>
+    <p class="papername" id="paperName"></p>
+
+    <h2>仕上げ</h2>
+    <div class="row">
+      <button id="undo" type="button">ひとつ戻す</button>
+      <button id="redo" type="button">やり直す</button>
+      <button id="clear" type="button">新しい紙</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="random" type="button">おまかせ模様</button>
+      <button id="sample" type="button">見本を開く</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="saveShelf" class="primary" type="button">棚にしまう</button>
+      <button id="png" type="button">PNG保存</button>
+    </div>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+    <h2>作品の棚</h2>
+    <div id="shelf"></div>
+    <p class="stats" id="stats"></p>
+  </aside>
+</main>
+<footer>
+  切り口は折り目で鏡写しになるので、扇の端に置いた型は隣とつながって大きな模様になります。
+  作業中の紙と棚はこのブラウザに保存されます。Museの工房の作品です。
+  <a href="https://studysaltmuse.github.io/">工房ハブへ</a>
+</footer>
+
+<script>
+"use strict";
+/* デザイン計画: 深い藍鼠の作業台 × 生成りの道具箱 × 朱の判子色。
+   大胆さは画面いっぱいの丸い和紙1枚に集中し、周りは静かに。明朝見出し、役割トークン。 */
+
+//PURE-BEGIN
+// 扇（折った紙）の座標: u=扇の中の位置 0..1, r=中心からの距離 0..1（紙の半径=1）
+// sector 番目の扇へ鏡写しで写す角度を返す。偶数扇はそのまま、奇数扇は反転。
+function sectorAngle(u, sector, sectors){
+  const wedge = Math.PI*2/sectors;
+  const base = -Math.PI/2 + sector*wedge;
+  const offset = (sector % 2 === 0) ? (u-0.5)*wedge : (0.5-u)*wedge;
+  return base + offset;
+}
+// ポインターの角度から、扇座標 u を逆算する（どの扇を触っても同じ切り口になる）
+function angleToU(angle, sectors){
+  const wedge = Math.PI*2/sectors;
+  let diff = angle + Math.PI/2;
+  diff = ((diff % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+  const sector = Math.floor((diff + wedge/2) / wedge) % sectors;
+  let local = diff - sector*wedge; // -wedge/2 .. wedge/2
+  if (local > Math.PI) local -= Math.PI*2;
+  const u = (sector % 2 === 0) ? local/wedge + 0.5 : 0.5 - local/wedge;
+  return Math.min(1, Math.max(0, u));
+}
+function isValidCut(c){
+  if (!c || typeof c !== "object") return false;
+  if (!["brush","circle","petal","diamond","slit"].includes(c.tool)) return false;
+  if (!(typeof c.size === "number" && c.size > 0 && c.size <= 0.2)) return false;
+  if (!Array.isArray(c.points) || c.points.length === 0 || c.points.length > 4000) return false;
+  return c.points.every(p => Array.isArray(p) && p.length === 2 &&
+    p.every(v => typeof v === "number" && Number.isFinite(v)) &&
+    p[0] >= -0.05 && p[0] <= 1.05 && p[1] >= 0 && p[1] <= 1.15);
+}
+//PURE-END
+
+const PAPERS = [
+  {name:"朱色（しゅいろ）", color:"#c73e2e"},
+  {name:"藍色（あいいろ）", color:"#274b73"},
+  {name:"苔色（こけいろ）", color:"#5a7247"},
+  {name:"山吹色（やまぶきいろ）", color:"#d99a26"},
+  {name:"藤色（ふじいろ）", color:"#8b7bb8"},
+  {name:"墨色（すみいろ）", color:"#33302c"},
+  {name:"桜色（さくらいろ）", color:"#e8a7b8"},
+  {name:"生成り（きなり）", color:"#efe3c8"},
+];
+const TOOLS = [
+  {id:"brush", label:"筆で切る"},
+  {id:"circle", label:"丸の型"},
+  {id:"petal", label:"花びら型"},
+  {id:"diamond", label:"菱の型"},
+  {id:"slit", label:"切れ込み"},
+];
+const FOLDS = [4,6,8,12];
+const LS_WORK = "kirie-origami-work-v1";
+const LS_SHELF = "kirie-origami-shelf-v1";
+
+const canvas = document.getElementById("paper");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+let state = { sectors:8, paper:0, tool:"petal", size:24, cuts:[] };
+let shelf = [];
+let undoStack = [], redoStack = [];
+let drawing = null;      // 描画中の切り口
+let cursor = null;       // {u,r} ホバー位置
+let kbCursor = {u:0.5, r:0.55};
+let kbBrush = null;
+
+function loadJSON(key){
+  try { const v = JSON.parse(localStorage.getItem(key)); return v; } catch(e){ return null; }
+}
+function sanitizeWork(v){
+  if (!v || typeof v !== "object") return null;
+  return {
+    sectors: FOLDS.includes(v.sectors) ? v.sectors : 8,
+    paper: Number.isInteger(v.paper) && PAPERS[v.paper] ? v.paper : 0,
+    tool: TOOLS.some(t=>t.id===v.tool) ? v.tool : "petal",
+    size: typeof v.size==="number" ? Math.min(60,Math.max(8,v.size)) : 24,
+    cuts: Array.isArray(v.cuts) ? v.cuts.filter(isValidCut).slice(0,600) : [],
+  };
+}
+function sanitizeShelf(v){
+  if (!Array.isArray(v)) return [];
+  return v.filter(w => w && typeof w==="object" && typeof w.thumb==="string" &&
+      w.thumb.startsWith("data:image/") && sanitizeWork(w.work))
+    .slice(0,24)
+    .map(w => ({name: typeof w.name==="string" ? w.name.slice(0,40) : "無題",
+                thumb:w.thumb, work:sanitizeWork(w.work)}));
+}
+function persist(){
+  try {
+    localStorage.setItem(LS_WORK, JSON.stringify(state));
+    localStorage.setItem(LS_SHELF, JSON.stringify(shelf));
+  } catch(e){ toast("保存できませんでした（容量不足かもしれません）。棚を減らしてみてください。"); }
+}
+function toast(msg){ $("toast").textContent = msg; }
+
+/* ---------- 描画 ---------- */
+function pointXY(u, r, sector, sectors, cx, cy, R){
+  const a = sectorAngle(u, sector, sectors);
+  return [cx + Math.cos(a)*r*R, cy + Math.sin(a)*r*R, a];
+}
+function drawCutPath(c, cut, cx, cy, R, sectors){
+  const s = cut.size * R;
+  for (let sector=0; sector<sectors; sector++){
+    if (cut.tool === "brush"){
+      c.beginPath();
+      cut.points.forEach((p,i)=>{
+        const [x,y] = pointXY(p[0],p[1],sector,sectors,cx,cy,R);
+        i===0 ? c.moveTo(x,y) : c.lineTo(x,y);
+      });
+      c.lineWidth = s*2; c.lineCap="round"; c.lineJoin="round";
+      c.stroke();
+      if (cut.points.length===1){
+        const [x,y] = pointXY(cut.points[0][0],cut.points[0][1],sector,sectors,cx,cy,R);
+        c.beginPath(); c.arc(x,y,s,0,Math.PI*2); c.fill();
+      }
+    } else {
+      for (const p of cut.points){
+        const [x,y,a] = pointXY(p[0],p[1],sector,sectors,cx,cy,R);
+        c.save(); c.translate(x,y); c.rotate(a);
+        c.beginPath();
+        if (cut.tool==="circle") c.arc(0,0,s,0,Math.PI*2);
+        else if (cut.tool==="petal") c.ellipse(0,0,s*1.8,s*0.78,0,0,Math.PI*2);
+        else if (cut.tool==="diamond"){ c.moveTo(s*1.7,0); c.lineTo(0,s*0.85); c.lineTo(-s*1.7,0); c.lineTo(0,-s*0.85); c.closePath(); }
+        else if (cut.tool==="slit"){ c.rect(-s*1.9,-s*0.24,s*3.8,s*0.48); }
+        c.fill(); c.restore();
+      }
+    }
+  }
+}
+// 和紙の繊維（決定的な疑似乱数で毎回同じ質感に）
+function fibers(c, cx, cy, R, seed){
+  let s = seed;
+  const rnd = () => (s = (s*1103515245 + 12345) % 2147483648) / 2147483648;
+  c.save();
+  c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2); c.clip();
+  c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = Math.max(1,R*0.003);
+  for (let i=0;i<260;i++){
+    const a=rnd()*Math.PI*2, d=Math.sqrt(rnd())*R;
+    const x=cx+Math.cos(a)*d, y=cy+Math.sin(a)*d, l=R*(0.02+rnd()*0.05), t=rnd()*Math.PI;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(t)*l, y+Math.sin(t)*l); c.stroke();
+  }
+  c.restore();
+}
+function drawScene(c, size, work, guide){
+  const cx=size/2, cy=size/2, R=size*0.44;
+  c.fillStyle = "#202b39"; c.fillRect(0,0,size,size);
+  // 作業台の目盛り点
+  c.fillStyle = "rgba(244,236,217,.07)";
+  const step=size/16;
+  for (let x=step;x<size;x+=step) for (let y=step;y<size;y+=step){
+    c.beginPath(); c.arc(x,y,Math.max(1,size*0.0022),0,Math.PI*2); c.fill();
+  }
+  // 紙の影
+  c.fillStyle="rgba(0,0,0,.38)";
+  c.beginPath(); c.arc(cx+R*0.035, cy+R*0.05, R, 0, Math.PI*2); c.fill();
+  // 紙レイヤー（切り口を透明に抜く）
+  const layer = document.createElement("canvas");
+  layer.width=layer.height=size;
+  const lc = layer.getContext("2d");
+  lc.fillStyle = PAPERS[work.paper].color;
+  lc.beginPath(); lc.arc(cx,cy,R,0,Math.PI*2); lc.fill();
+  fibers(lc,cx,cy,R,1234567+work.paper*977);
+  lc.strokeStyle="rgba(0,0,0,.22)"; lc.lineWidth=Math.max(1.5,size*0.003);
+  lc.beginPath(); lc.arc(cx,cy,R*0.965,0,Math.PI*2); lc.stroke();
+  lc.globalCompositeOperation="destination-out";
+  lc.fillStyle="#000"; lc.strokeStyle="#000";
+  for (const cut of work.cuts) drawCutPath(lc,cut,cx,cy,R,work.sectors);
+  if (guide && drawing) drawCutPath(lc,drawing,cx,cy,R,work.sectors);
+  c.drawImage(layer,0,0);
+  if (!guide) return;
+  // 折り目と、折った扇の強調
+  const wedge=Math.PI*2/work.sectors;
+  c.save();
+  c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2); c.clip();
+  c.fillStyle="rgba(255,244,214,.16)";
+  c.beginPath(); c.moveTo(cx,cy);
+  c.arc(cx,cy,R,-Math.PI/2-wedge/2,-Math.PI/2+wedge/2); c.closePath(); c.fill();
+  c.strokeStyle="rgba(255,244,214,.55)"; c.lineWidth=Math.max(1,size*0.0022);
+  c.setLineDash([size*0.012,size*0.009]);
+  for (let s2=0;s2<work.sectors;s2++){
+    const a=-Math.PI/2-wedge/2+s2*wedge;
+    c.beginPath(); c.moveTo(cx,cy);
+    c.lineTo(cx+Math.cos(a)*R, cy+Math.sin(a)*R); c.stroke();
+  }
+  c.setLineDash([]);
+  c.restore();
+  // カーソル
+  const cur = cursor || (document.activeElement===canvas ? kbCursor : null);
+  if (cur){
+    const [x,y] = pointXY(cur.u,cur.r,0,work.sectors,cx,cy,R);
+    c.strokeStyle="#ffd166"; c.lineWidth=2;
+    c.beginPath(); c.arc(x,y,Math.max(6,state.size/1000*R),0,Math.PI*2); c.stroke();
+    c.beginPath(); c.arc(x,y,2,0,Math.PI*2); c.fillStyle="#ffd166"; c.fill();
+  }
+}
+function render(){
+  drawScene(ctx, canvas.width, state, true);
+  $("cutCount").textContent = state.cuts.length;
+  $("foldLabel").textContent = state.sectors + "つ折り";
+  $("paperName").textContent = PAPERS[state.paper].name;
+  $("undo").disabled = undoStack.length===0;
+  $("redo").disabled = redoStack.length===0;
+  const n = shelf.length;
+  $("titleBadge").textContent = n>=12 ? "称号: 切り絵師範" : n>=6 ? "称号: 紙細工職人" : n>=3 ? "称号: 折り紙上手" : n>=1 ? "称号: はさみ見習い" : "";
+  $("stats").innerHTML = "棚の作品 <b>"+n+"</b> 点" + (n<3 ? "（3点で称号「折り紙上手」）" : n<6 ? "（6点で「紙細工職人」）" : n<12 ? "（12点で「切り絵師範」）" : "（最高称号）");
+}
+
+/* ---------- 操作 ---------- */
+function pushHistory(){
+  undoStack.push(JSON.stringify(state.cuts));
+  if (undoStack.length>60) undoStack.shift();
+  redoStack = [];
+}
+function pointerPos(e){
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX-rect.left)/rect.width*canvas.width;
+  const y = (e.clientY-rect.top)/rect.height*canvas.height;
+  const cx=canvas.width/2, cy=canvas.height/2, R=canvas.width*0.44;
+  const dx=x-cx, dy=y-cy;
+  return { u: angleToU(Math.atan2(dy,dx), state.sectors),
+           r: Math.min(1.08, Math.hypot(dx,dy)/R) };
+}
+function distUR(a,b){
+  // 扇座標でのおおよその距離（半径方向と円周方向）
+  const wedge=Math.PI*2/state.sectors;
+  return Math.hypot((a.u-b.u)*wedge*Math.max(a.r,b.r), a.r-b.r);
+}
+canvas.addEventListener("pointerdown", e=>{
+  canvas.focus();
+  const p = pointerPos(e);
+  if (p.r > 1.05) return;
+  pushHistory();
+  drawing = {tool:state.tool, size:state.size/1000, points:[[p.u,p.r]]};
+  canvas.setPointerCapture(e.pointerId);
+  render();
+});
+canvas.addEventListener("pointermove", e=>{
+  const p = pointerPos(e);
+  cursor = p.r<=1.05 ? p : null;
+  if (drawing){
+    const last = drawing.points[drawing.points.length-1];
+    const gap = drawing.tool==="brush" ? 0.012 : Math.max(0.05, drawing.size*2.2);
+    if (distUR({u:last[0],r:last[1]}, p) >= gap && p.r<=1.08)
+      drawing.points.push([p.u, Math.min(1.05,p.r)]);
+  }
+  render();
+});
+function endDraw(){
+  if (!drawing) return;
+  if (isValidCut(drawing)) state.cuts.push(drawing);
+  drawing=null; persist(); render();
+}
+canvas.addEventListener("pointerup", endDraw);
+canvas.addEventListener("pointercancel", endDraw);
+canvas.addEventListener("pointerleave", ()=>{ cursor=null; render(); });
+
+canvas.addEventListener("keydown", e=>{
+  const step = e.shiftKey ? 0.02 : 0.06;
+  let moved = true;
+  if (e.key==="ArrowLeft") kbCursor.u = Math.max(0, kbCursor.u-step);
+  else if (e.key==="ArrowRight") kbCursor.u = Math.min(1, kbCursor.u+step);
+  else if (e.key==="ArrowUp") kbCursor.r = Math.min(1.02, kbCursor.r+step);
+  else if (e.key==="ArrowDown") kbCursor.r = Math.max(0.03, kbCursor.r-step);
+  else moved = false;
+  if (moved){
+    e.preventDefault();
+    if (kbBrush){
+      const last=kbBrush.points[kbBrush.points.length-1];
+      if (distUR({u:last[0],r:last[1]}, kbCursor) >= 0.012)
+        kbBrush.points.push([kbCursor.u,kbCursor.r]);
+      drawing = kbBrush;
+    }
+    render(); return;
+  }
+  if (e.key==="Enter"){
+    e.preventDefault(); pushHistory();
+    const cut={tool:state.tool==="brush"?"circle":state.tool, size:state.size/1000,
+               points:[[kbCursor.u,kbCursor.r]]};
+    if (isValidCut(cut)) state.cuts.push(cut);
+    persist(); render();
+  } else if (e.key===" "){
+    e.preventDefault();
+    if (!kbBrush){ pushHistory(); kbBrush={tool:"brush",size:state.size/1000,points:[[kbCursor.u,kbCursor.r]]}; drawing=kbBrush; render(); }
+  }
+});
+canvas.addEventListener("keyup", e=>{
+  if (e.key===" " && kbBrush){
+    if (isValidCut(kbBrush)) state.cuts.push(kbBrush);
+    kbBrush=null; drawing=null; persist(); render();
+  }
+});
+document.addEventListener("keydown", e=>{
+  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); }
+});
+function undo(){
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(state.cuts));
+  state.cuts = JSON.parse(undoStack.pop()).filter(isValidCut);
+  persist(); render();
+}
+function redo(){
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(state.cuts));
+  state.cuts = JSON.parse(redoStack.pop()).filter(isValidCut);
+  persist(); render();
+}
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+$("clear").addEventListener("click", ()=>{
+  if (!state.cuts.length){ toast("もう新しい紙です。"); return; }
+  pushHistory(); state.cuts=[]; persist(); render();
+  toast("新しい紙を用意しました（ひとつ戻すで復帰できます）。");
+});
+
+/* ---------- 見本とおまかせ ---------- */
+function samplePattern(kind){
+  const cuts=[];
+  const add=(tool,size,pts)=>cuts.push({tool,size,points:pts});
+  if (kind===0){ // 菊
+    for (const r of [0.86,0.68,0.5]) add("petal",0.035,[[0.5,r]]);
+    add("petal",0.03,[[0.16,0.76],[0.84,0.76]]);
+    add("circle",0.02,[[0.5,0.3],[0.2,0.42],[0.8,0.42]]);
+    add("circle",0.045,[[0.5,0.08]]);
+  } else if (kind===1){ // 雪
+    add("slit",0.02,[[0.5,0.62],[0.5,0.85]]);
+    add("diamond",0.032,[[0.5,0.45],[0.18,0.68],[0.82,0.68]]);
+    add("circle",0.018,[[0.5,0.24],[0.28,0.34],[0.72,0.34],[0.5,0.95]]);
+    add("diamond",0.05,[[0.5,0.1]]);
+  } else { // 星空
+    add("diamond",0.04,[[0.5,0.78],[0.25,0.5],[0.75,0.5]]);
+    add("circle",0.016,[[0.5,0.6],[0.35,0.85],[0.65,0.85],[0.15,0.3],[0.85,0.3],[0.5,0.32]]);
+    add("slit",0.016,[[0.5,0.14]]);
+  }
+  return cuts;
+}
+let sampleIdx=0;
+$("sample").addEventListener("click", ()=>{
+  pushHistory();
+  state.cuts = samplePattern(sampleIdx%3);
+  toast(["見本「菊」を開きました。ここから切り足せます。","見本「雪」を開きました。","見本「星空」を開きました。"][sampleIdx%3]);
+  sampleIdx++; persist(); render();
+});
+$("random").addEventListener("click", ()=>{
+  pushHistory();
+  const cuts=[];
+  const tools=["circle","petal","diamond","slit"];
+  const rings=3+Math.floor(Math.random()*3);
+  for (let i=0;i<rings;i++){
+    const r=0.22+ (0.72/rings)*i + Math.random()*0.06;
+    const tool=tools[Math.floor(Math.random()*tools.length)];
+    const size=0.016+Math.random()*0.028;
+    const pts=[[0.5,r]];
+    if (Math.random()<0.7) pts.push([0.14+Math.random()*0.1, Math.min(0.97,r+0.08)], [0.76+Math.random()*0.1, Math.min(0.97,r+0.08)]);
+    cuts.push({tool,size,points:pts});
+  }
+  cuts.push({tool:"circle",size:0.03+Math.random()*0.03,points:[[0.5,0.07]]});
+  state.cuts=cuts; persist(); render();
+  toast("おまかせ模様を開きました。気に入らなければ、もう一度どうぞ。");
+});
+
+/* ---------- 棚とPNG ---------- */
+function thumbOf(work){
+  const c=document.createElement("canvas"); c.width=c.height=260;
+  drawScene(c.getContext("2d"),260,work,false);
+  return c.toDataURL("image/jpeg",0.82);
+}
+function renderShelf(){
+  const box=$("shelf");
+  if (!shelf.length){
+    box.innerHTML='<p class="empty">まだ作品がありません。切り抜いて「棚にしまう」を押すと、ここに並びます。</p>';
+    return;
+  }
+  box.innerHTML='<div class="shelf">'+shelf.map((w,i)=>
+    '<figure><img alt="" src="'+w.thumb+'"><figcaption>'+w.name.replace(/[<>&"]/g,"")+'</figcaption>'+
+    '<div class="mini"><button type="button" data-open="'+i+'">開く</button>'+
+    '<button type="button" data-del="'+i+'" aria-label="棚から外す">外す</button></div></figure>'
+  ).join("")+"</div>";
+  box.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>{
+    pushHistory();
+    const w=sanitizeWork(shelf[+b.dataset.open].work);
+    state={...state, sectors:w.sectors, paper:w.paper, cuts:w.cuts};
+    syncControls(); persist(); render();
+    toast("棚の作品を作業台に開きました。");
+  }));
+  box.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
+    shelf.splice(+b.dataset.del,1); persist(); renderShelf(); render();
+    toast("棚から外しました。");
+  }));
+}
+$("saveShelf").addEventListener("click", ()=>{
+  if (!state.cuts.length){ toast("まだ何も切り抜いていません。まず一か所切ってみてください。"); return; }
+  if (shelf.length>=24){ toast("棚がいっぱいです（24点まで）。古い作品を外してください。"); return; }
+  const d=new Date();
+  const name=(d.getMonth()+1)+"/"+d.getDate()+" "+state.sectors+"つ折り・"+PAPERS[state.paper].name.split("（")[0];
+  shelf.unshift({name, thumb:thumbOf(state),
+    work:{sectors:state.sectors,paper:state.paper,tool:state.tool,size:state.size,cuts:state.cuts}});
+  persist(); renderShelf(); render();
+  toast("棚にしまいました（"+shelf.length+"点目）。");
+});
+$("png").addEventListener("click", ()=>{
+  if (!state.cuts.length){ toast("まだ何も切り抜いていません。"); return; }
+  const c=document.createElement("canvas"); c.width=1200; c.height=1350;
+  const g=c.getContext("2d");
+  const art=document.createElement("canvas"); art.width=art.height=1200;
+  drawScene(art.getContext("2d"),1200,state,false);
+  g.drawImage(art,0,0);
+  g.fillStyle="#202b39"; g.fillRect(0,1200,1200,150);
+  g.fillStyle="#f4ecd9"; g.textAlign="center";
+  g.font="600 44px 'Hiragino Mincho ProN','Yu Mincho',serif";
+  g.fillText("切り絵折り紙",600,1262);
+  const d=new Date();
+  g.font="28px sans-serif"; g.fillStyle="#cbbd97";
+  g.fillText(state.sectors+"つ折り・"+PAPERS[state.paper].name+"・"+d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate(),600,1312);
+  const a=document.createElement("a");
+  a.download="kirie-origami-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".png";
+  a.href=c.toDataURL("image/png"); a.click();
+  toast("PNGを保存しました。");
+});
+
+/* ---------- コントロール ---------- */
+function syncControls(){
+  document.querySelectorAll("#folds button").forEach(b=>
+    b.setAttribute("aria-pressed", String(+b.dataset.v===state.sectors)));
+  document.querySelectorAll("#tools button").forEach(b=>
+    b.setAttribute("aria-pressed", String(b.dataset.v===state.tool)));
+  document.querySelectorAll("#papers button").forEach(b=>
+    b.setAttribute("aria-pressed", String(+b.dataset.v===state.paper)));
+  $("size").value=state.size; $("sizeOut").textContent=state.size;
+}
+$("folds").innerHTML=FOLDS.map(n=>'<button type="button" data-v="'+n+'">'+n+'つ折り</button>').join("");
+$("tools").innerHTML=TOOLS.map(t=>'<button type="button" data-v="'+t.id+'">'+t.label+'</button>').join("");
+$("papers").innerHTML=PAPERS.map((p,i)=>
+  '<button type="button" class="swatch" data-v="'+i+'" style="background:'+p.color+'" aria-label="'+p.name+'"></button>').join("");
+document.querySelectorAll("#folds button").forEach(b=>b.addEventListener("click",()=>{
+  state.sectors=+b.dataset.v; syncControls(); persist(); render();
+}));
+document.querySelectorAll("#tools button").forEach(b=>b.addEventListener("click",()=>{
+  state.tool=b.dataset.v; syncControls(); persist(); render();
+}));
+document.querySelectorAll("#papers button").forEach(b=>b.addEventListener("click",()=>{
+  state.paper=+b.dataset.v; syncControls(); persist(); render();
+}));
+$("size").addEventListener("input", e=>{
+  state.size=+e.target.value; $("sizeOut").textContent=state.size; persist(); render();
+});
+
+/* ---------- 起動 ---------- */
+const savedWork=sanitizeWork(loadJSON(LS_WORK));
+if (savedWork) state=savedWork;
+shelf=sanitizeShelf(loadJSON(LS_SHELF));
+if (!state.cuts.length && !savedWork) state.cuts=samplePattern(0);
+syncControls(); renderShelf(); render();
+if (savedWork && savedWork.cuts.length) toast("前回の紙を作業台に戻しました。");
+</script>
+</body>
+</html>
